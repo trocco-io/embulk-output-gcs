@@ -23,7 +23,6 @@ import org.embulk.util.config.units.LocalFile;
 
 /**
  * Settings for auth_method: workload_identity_federation.
- * The keys are the same as in the BigQuery plugins.
  */
 public interface WorkloadIdentityFederationConfig
         extends Task

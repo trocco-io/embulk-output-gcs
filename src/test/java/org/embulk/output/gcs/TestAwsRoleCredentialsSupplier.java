@@ -39,7 +39,7 @@ import static org.mockito.Mockito.when;
 public class TestAwsRoleCredentialsSupplier
 {
     private static final String ROLE_ARN = "arn:aws:iam::123456789012:role/example-role";
-    private static final String SESSION_NAME = "trc-example-external-id";
+    private static final String SESSION_NAME = "example-session";
 
     @Test
     public void assumesTheRoleWithTheSessionName() throws IOException

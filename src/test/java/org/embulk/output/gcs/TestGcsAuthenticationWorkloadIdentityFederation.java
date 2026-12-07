@@ -22,6 +22,8 @@ import org.embulk.config.ConfigSource;
 import org.junit.Rule;
 import org.junit.Test;
 
+import java.util.Collections;
+
 import static org.embulk.output.gcs.GcsOutputPlugin.CONFIG_MAPPER;
 import static org.embulk.output.gcs.GcsOutputPlugin.CONFIG_MAPPER_FACTORY;
 import static org.junit.Assert.assertEquals;
@@ -64,18 +66,33 @@ public class TestGcsAuthenticationWorkloadIdentityFederation
         }
     }
 
+    @Test
+    public void missingBlockIsRejected()
+    {
+        try {
+            new GcsOutputPlugin().transaction(config(), 1, taskSource -> Collections.emptyList());
+            fail("expected ConfigException");
+        }
+        catch (ConfigException e) {
+            assertEquals("If auth_method is workload_identity_federation, you have to set workload_identity_federation", e.getMessage());
+        }
+    }
+
     private static PluginTask task(final String wifConfigJson)
     {
         final ConfigSource wif = CONFIG_MAPPER_FACTORY.newConfigSource()
                 .set("config", CONFIG_MAPPER_FACTORY.newConfigSource().set("content", wifConfigJson))
                 .set("aws_role_arn", "arn:aws:iam::123456789012:role/my-role");
-        final ConfigSource config = CONFIG_MAPPER_FACTORY.newConfigSource()
+        return CONFIG_MAPPER.map(config().set("workload_identity_federation", wif), PluginTask.class);
+    }
+
+    private static ConfigSource config()
+    {
+        return CONFIG_MAPPER_FACTORY.newConfigSource()
                 .set("type", "gcs")
                 .set("bucket", "my-bucket")
                 .set("path_prefix", "my-prefix")
                 .set("file_ext", ".csv")
-                .set("auth_method", "workload_identity_federation")
-                .set("workload_identity_federation", wif);
-        return CONFIG_MAPPER.map(config, PluginTask.class);
+                .set("auth_method", "workload_identity_federation");
     }
 }

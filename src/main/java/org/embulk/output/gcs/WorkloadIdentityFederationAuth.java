@@ -18,6 +18,7 @@ package org.embulk.output.gcs;
 
 import com.google.api.client.json.GenericJson;
 import com.google.api.client.json.gson.GsonFactory;
+import com.google.auth.http.HttpTransportFactory;
 import com.google.auth.oauth2.AccessToken;
 import com.google.auth.oauth2.AwsCredentials;
 import com.google.auth.oauth2.AwsSecurityCredentialsSupplier;
@@ -31,6 +32,7 @@ import java.net.URI;
 import java.net.URISyntaxException;
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.List;
 import java.util.regex.Pattern;
 
@@ -54,25 +56,31 @@ class WorkloadIdentityFederationAuth
     private static final String IMPERSONATION_URL_PATH_SUFFIX = ":generateAccessToken";
     private static final Pattern SERVICE_ACCOUNT_EMAIL = Pattern.compile("[A-Za-z0-9._-]+@[A-Za-z0-9.-]+");
     private static final int TOKEN_LIFETIME_SECONDS = 3600;
+    private static final List<String> CLOUD_PLATFORM_SCOPE =
+            Collections.singletonList("https://www.googleapis.com/auth/cloud-platform");
 
     private final AwsSecurityCredentialsSupplier awsCredentialsSupplier;
     private final String audience;
     private final String tokenUrl;
     private final String serviceAccountEmail;
     private final List<String> scopes;
+    // null except in tests: the library's default transport is used.
+    private final HttpTransportFactory transportFactory;
 
     private WorkloadIdentityFederationAuth(
             final AwsSecurityCredentialsSupplier awsCredentialsSupplier,
             final String audience,
             final String tokenUrl,
             final String serviceAccountEmail,
-            final List<String> scopes)
+            final List<String> scopes,
+            final HttpTransportFactory transportFactory)
     {
         this.awsCredentialsSupplier = awsCredentialsSupplier;
         this.audience = audience;
         this.tokenUrl = tokenUrl;
         this.serviceAccountEmail = serviceAccountEmail;
         this.scopes = scopes;
+        this.transportFactory = transportFactory;
     }
 
     /**
@@ -83,6 +91,15 @@ class WorkloadIdentityFederationAuth
             final byte[] configJson,
             final AwsSecurityCredentialsSupplier awsCredentialsSupplier,
             final List<String> scopes)
+    {
+        return fromConfigJson(configJson, awsCredentialsSupplier, scopes, null);
+    }
+
+    static WorkloadIdentityFederationAuth fromConfigJson(
+            final byte[] configJson,
+            final AwsSecurityCredentialsSupplier awsCredentialsSupplier,
+            final List<String> scopes,
+            final HttpTransportFactory transportFactory)
     {
         final GenericJson json = parse(configJson);
 
@@ -110,7 +127,8 @@ class WorkloadIdentityFederationAuth
                 audience,
                 tokenUrl != null ? tokenUrl : DEFAULT_TOKEN_URL,
                 impersonationUrl != null ? serviceAccountEmail(impersonationUrl) : null,
-                new ArrayList<>(scopes));
+                new ArrayList<>(scopes),
+                transportFactory);
     }
 
     String getAudience()
@@ -131,23 +149,34 @@ class WorkloadIdentityFederationAuth
 
     AccessToken fetchAccessToken() throws IOException
     {
-        final GoogleCredentials federated = AwsCredentials.newBuilder()
+        final AwsCredentials.Builder federated = AwsCredentials.newBuilder()
                 .setAwsSecurityCredentialsSupplier(awsCredentialsSupplier)
                 .setAudience(audience)
                 .setTokenUrl(tokenUrl)
-                .setSubjectTokenType(AWS_SUBJECT_TOKEN_TYPE)
-                .setScopes(scopes)
-                .build();
+                .setSubjectTokenType(AWS_SUBJECT_TOKEN_TYPE);
+        if (transportFactory != null) {
+            federated.setHttpTransportFactory(transportFactory);
+        }
         if (serviceAccountEmail == null) {
-            federated.refresh();
-            return federated.getAccessToken();
+            final GoogleCredentials credentials = federated.setScopes(scopes).build();
+            credentials.refresh();
+            return credentials.getAccessToken();
         }
 
-        // Always calls Google's own endpoint. The URL in the file is only used to read the email address.
-        final ImpersonatedCredentials impersonated = ImpersonatedCredentials.create(
-                federated, serviceAccountEmail, null, scopes, TOKEN_LIFETIME_SECONDS);
-        impersonated.refresh();
-        return impersonated.getAccessToken();
+        // generateAccessToken only accepts a token with the cloud-platform scope. The requested scopes limit
+        // the service account's token instead.
+        final ImpersonatedCredentials.Builder impersonated = ImpersonatedCredentials.newBuilder()
+                .setSourceCredentials(federated.setScopes(CLOUD_PLATFORM_SCOPE).build())
+                // Always Google's own endpoint. The URL in the file is only used to read the email address.
+                .setTargetPrincipal(serviceAccountEmail)
+                .setScopes(scopes)
+                .setLifetime(TOKEN_LIFETIME_SECONDS);
+        if (transportFactory != null) {
+            impersonated.setHttpTransportFactory(transportFactory);
+        }
+        final ImpersonatedCredentials credentials = impersonated.build();
+        credentials.refresh();
+        return credentials.getAccessToken();
     }
 
     private static GenericJson parse(final byte[] configJson)

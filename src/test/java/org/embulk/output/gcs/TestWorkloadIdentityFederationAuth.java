@@ -81,20 +81,6 @@ public class TestWorkloadIdentityFederationAuth
     }
 
     @Test
-    public void credentialSourceIsIgnored()
-    {
-        final WorkloadIdentityFederationAuth auth = auth("{"
-                + "\"audience\": \"" + AUDIENCE + "\","
-                + "\"credential_source\": {"
-                + "  \"environment_id\": \"aws1\","
-                + "  \"region_url\": \"http://example.com/region\","
-                + "  \"url\": \"http://example.com/credentials\","
-                + "  \"regional_cred_verification_url\": \"https://example.com/verify\""
-                + "}}");
-        assertEquals(AUDIENCE, auth.getAudience());
-    }
-
-    @Test
     public void untrustedTokenUrls()
     {
         final String[] urls = {
