@@ -20,10 +20,15 @@ Google Cloud Storage output plugin for [Embulk](https://github.com/embulk/embulk
 - **file_ext**: Extention of output file (string, required)
 - **sequence_format**: Format of the sequence number of the output files (string, default value is ".%03d.%02d")
 - **content_type**: content type of output file (string, optional, default value is "application/octet-stream")
-- **auth_method**: Authentication method `private_key`, `json_key` or `compute_engine` (string, optional, default value is "private_key")
+- **auth_method**: Authentication method `private_key`, `json_key`, `compute_engine` or `workload_identity_federation` (string, optional, default value is "private_key")
 - **service_account_email**: Google Cloud Platform service account email (string, required when auth_method is private_key)
 - **p12_keyfile**: Private key file fullpath of Google Cloud Platform service account (string, required when auth_method is private_key)
 - **json_keyfile** fullpath of json_key (string, required when auth_method is json_key)
+- **workload_identity_federation**: Settings for Workload Identity Federation with AWS (required when auth_method is workload_identity_federation)
+  - **config**: fullpath of the credential configuration file downloaded from Google Cloud, or its content (string, required)
+  - **aws_role_arn**: ARN of the AWS IAM role to assume (string, required)
+  - **aws_role_session_name**: Session name used when assuming the role (string, optional, default value is "embulk-output-gcs")
+  - **aws_region**: AWS region used for AWS STS (string, optional, default value is "ap-northeast-1")
 - **application_name**: Application name, anything you like (string, optional, default value is "embulk-output-gcs")
 - **max_connection_retry**: Number of connection retries to GCS (number, default value is 10)
 - **delete_in_advance**: Delete Bucket/Prefix matched files in advance (boolean, default value is false)
@@ -46,11 +51,12 @@ out:
 
 ## Authentication
 
-There are three methods supported to fetch access token for the service account.
+There are four methods supported to fetch access token.
 
 1. Public-Private key pair of GCP(Google Cloud Platform)'s service account
 2. JSON key of GCP(Google Cloud Platform)'s service account
 3. Pre-defined access token (Google Compute Engine only)
+4. Workload Identity Federation with AWS
 
 ### Public-Private key pair of GCP's service account
 
@@ -104,6 +110,30 @@ out:
   type: gcs
   auth_method: compute_engine
 ```
+
+### Workload Identity Federation with AWS
+
+No service account key is needed. The plugin assumes an AWS IAM role with the AWS credentials of the environment
+it runs in (the default AWS credentials provider chain), exchanges the role credentials for a Google access token,
+and, when the credential configuration file has `service_account_impersonation_url`, impersonates that service account.
+
+```yaml
+out:
+  type: gcs
+  auth_method: workload_identity_federation
+  workload_identity_federation:
+    config: /path/to/credential_configuration.json
+    aws_role_arn: arn:aws:iam::123456789012:role/my-role
+    aws_role_session_name: my-session
+    aws_region: ap-northeast-1
+```
+
+Only `audience`, `token_url` and `service_account_impersonation_url` are read from the credential configuration file.
+`credential_source` is ignored. `token_url` must be a URL of `https://sts.googleapis.com/` and
+`service_account_impersonation_url` a URL of `https://iamcredentials.googleapis.com/`.
+
+To restrict access to one session, grant the Google Cloud roles to the principal of the assumed-role session
+(`.../subject/arn:aws:sts::<account>:assumed-role/<role>/<aws_role_session_name>`), not to the role as a whole.
 
 ## Build
 

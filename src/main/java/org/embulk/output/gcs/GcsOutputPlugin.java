@@ -79,6 +79,12 @@ public class GcsOutputPlugin implements FileOutputPlugin
             }
         }
 
+        else if (task.getAuthMethod() == AuthMethod.workload_identity_federation) {
+            if (!task.getWorkloadIdentityFederation().isPresent()) {
+                throw new ConfigException("If auth_method is workload_identity_federation, you have to set workload_identity_federation");
+            }
+        }
+
         if (task.getDeleteInAdvance()) {
             deleteFiles(task);
         }

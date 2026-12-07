@@ -78,9 +78,21 @@ public class GcsAuthentication
         else if (task.getAuthMethod() == AuthMethod.json_key) {
             this.credentials = getServiceAccountCredentialFromJsonFile();
         }
+        else if (task.getAuthMethod() == AuthMethod.workload_identity_federation) {
+            this.credentials = getWorkloadIdentityFederationCredential();
+        }
         else {
             this.credentials = getServiceAccountCredential();
         }
+    }
+
+    private GoogleCredentials getWorkloadIdentityFederationCredential() throws IOException
+    {
+        // The plugin validates this in transaction(); open() gets the same task.
+        final WorkloadIdentityFederationConfig config = task.getWorkloadIdentityFederation()
+                .orElseThrow(() -> new ConfigException("If auth_method is workload_identity_federation, you have to set workload_identity_federation"));
+        return WorkloadIdentityFederationCredentials.getOrCreate(
+                config, Collections.singletonList(StorageScopes.DEVSTORAGE_READ_WRITE));
     }
 
     /**
