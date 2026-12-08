@@ -78,12 +78,30 @@ public class TestGcsAuthenticationWorkloadIdentityFederation
         }
     }
 
+    @Test
+    public void unusableConfigIsRejectedInTransaction()
+    {
+        final ConfigSource config = config().set("workload_identity_federation",
+                wif("{\"audience\": \"" + AUDIENCE + "\", \"token_url\": \"https://sts.googleapis.com.example.com/v1/token\"}"));
+        try {
+            new GcsOutputPlugin().transaction(config, 1, taskSource -> Collections.emptyList());
+            fail("expected ConfigException");
+        }
+        catch (ConfigException e) {
+            assertTrue(e.getMessage(), e.getMessage().contains("token_url"));
+        }
+    }
+
     private static PluginTask task(final String wifConfigJson)
     {
-        final ConfigSource wif = CONFIG_MAPPER_FACTORY.newConfigSource()
+        return CONFIG_MAPPER.map(config().set("workload_identity_federation", wif(wifConfigJson)), PluginTask.class);
+    }
+
+    private static ConfigSource wif(final String wifConfigJson)
+    {
+        return CONFIG_MAPPER_FACTORY.newConfigSource()
                 .set("config", CONFIG_MAPPER_FACTORY.newConfigSource().set("content", wifConfigJson))
                 .set("aws_role_arn", "arn:aws:iam::123456789012:role/my-role");
-        return CONFIG_MAPPER.map(config().set("workload_identity_federation", wif), PluginTask.class);
     }
 
     private static ConfigSource config()

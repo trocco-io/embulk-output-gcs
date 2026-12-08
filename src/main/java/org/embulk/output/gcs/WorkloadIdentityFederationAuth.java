@@ -131,6 +131,16 @@ class WorkloadIdentityFederationAuth
                 transportFactory);
     }
 
+    /**
+     * Runs the checks of {@link #fromConfigJson} without anything that can fetch a token.
+     *
+     * @throws ConfigException when the file is not a configuration this plugin can use safely
+     */
+    static void validateConfigJson(final byte[] configJson)
+    {
+        fromConfigJson(configJson, null, Collections.<String>emptyList());
+    }
+
     String getAudience()
     {
         return audience;
@@ -181,19 +191,13 @@ class WorkloadIdentityFederationAuth
 
     private static GenericJson parse(final byte[] configJson)
     {
-        final GenericJson json;
         try {
-            json = GsonFactory.getDefaultInstance().fromInputStream(
+            return GsonFactory.getDefaultInstance().fromInputStream(
                     new ByteArrayInputStream(configJson), StandardCharsets.UTF_8, GenericJson.class);
         }
         catch (IOException | RuntimeException e) {
             throw new ConfigException("workload_identity_federation.config is not a JSON object");
         }
-        // An empty file or the JSON value null
-        if (json == null) {
-            throw new ConfigException("workload_identity_federation.config is not a JSON object");
-        }
-        return json;
     }
 
     private static String stringValue(final GenericJson json, final String key)

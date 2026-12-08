@@ -156,6 +156,9 @@ public class TestWorkloadIdentityFederationAuth
         assertRejected("not a JSON object", "not json");
         assertRejected("audience is required", "null");
         assertRejected("not a JSON object", "");
+        assertRejected("not a JSON object", "  \n");
+        assertRejected("not a JSON object", "\"text\"");
+        assertRejected("not a JSON object", "1");
     }
 
     private static WorkloadIdentityFederationAuth auth(final String json)

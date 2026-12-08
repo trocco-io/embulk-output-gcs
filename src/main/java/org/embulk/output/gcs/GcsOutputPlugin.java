@@ -82,6 +82,8 @@ public class GcsOutputPlugin implements FileOutputPlugin
             if (!task.getWorkloadIdentityFederation().isPresent()) {
                 throw new ConfigException("If auth_method is workload_identity_federation, you have to set workload_identity_federation");
             }
+            // Checked here so that an unusable file is a ConfigException. In open() it would be wrapped in a RuntimeException.
+            WorkloadIdentityFederationAuth.validateConfigJson(task.getWorkloadIdentityFederation().get().getConfig().getContent());
         }
 
         if (task.getDeleteInAdvance()) {
