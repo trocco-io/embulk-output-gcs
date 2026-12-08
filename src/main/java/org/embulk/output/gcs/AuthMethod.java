@@ -20,7 +20,8 @@ public enum AuthMethod
 {
     private_key("private_key"),
     compute_engine("compute_engine"),
-    json_key("json_key");
+    json_key("json_key"),
+    workload_identity_federation("workload_identity_federation");
 
     private final String string;
 

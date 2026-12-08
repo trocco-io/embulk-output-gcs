@@ -78,6 +78,13 @@ public class GcsOutputPlugin implements FileOutputPlugin
                 throw new ConfigException("If auth_method is private_key, you have to set both service_account_email and p12_keyfile");
             }
         }
+        else if (task.getAuthMethod().getString().equals("workload_identity_federation")) {
+            if (!task.getWorkloadIdentityFederation().isPresent()) {
+                throw new ConfigException("If auth_method is workload_identity_federation, you have to set workload_identity_federation");
+            }
+            // Checked here so that an unusable file is a ConfigException. In open() it would be wrapped in a RuntimeException.
+            WorkloadIdentityFederationAuth.validateConfigJson(task.getWorkloadIdentityFederation().get().getConfig().getContent());
+        }
 
         if (task.getDeleteInAdvance()) {
             deleteFiles(task);

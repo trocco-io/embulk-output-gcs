@@ -64,6 +64,10 @@ public interface PluginTask extends Task
     @ConfigDefault("null")
     Optional<LocalFile> getJsonKeyfile();
 
+    @Config("workload_identity_federation")
+    @ConfigDefault("null")
+    Optional<WorkloadIdentityFederationConfig> getWorkloadIdentityFederation();
+
     @Config("application_name")
     @ConfigDefault("\"embulk-output-gcs\"")
     String getApplicationName();
